@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>IntentDock for Product Managers — your coding agents, unblocked</title>
+  <meta name="description" content="IntentDock answers your AI coding agents' product questions from your docs and past decisions, with citations, and sends only genuinely new decisions to you. Early stage: looking for design partners.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="IntentDock for Product Managers">
+  <meta property="og:description" content="Your coding agents shouldn't wait on you for answers that are already written down.">
+  <meta name="theme-color" content="#07080d">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b5bf7'/%3E%3Cpath d='M18 40h28M24 40V24l8-6 8 6v16' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js" defer></script>
+  <style>
+    :root {
+      --bg: #07080d; --bg2: #0c0e16; --surface: #11141e; --surface2: #161a27;
+      --text: #eef0f6; --muted: #9aa1b2; --faint: #5d6478; --border: #22273a;
+      --accent: #8183ff; --accent-2: #3fd0e0; --good: #4ade9b; --warn: #fbbf24; --bad: #fb7185; --violet: #c084fc;
+      color-scheme: dark;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text); overflow-x: hidden;
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.6; -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent-2); }
+    .wrap { max-width: 1160px; margin: 0 auto; padding: 0 22px; }
+    .grad { background: linear-gradient(90deg, var(--accent), var(--accent-2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+    /* nav */
+    .bar { position: fixed; inset: 0 0 auto 0; z-index: 20; background: rgba(7,8,13,.72); backdrop-filter: blur(12px); border-bottom: 1px solid rgba(255,255,255,.05); }
+    .bar .wrap { display: flex; align-items: center; gap: 10px; height: 60px; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; letter-spacing: -.01em; text-decoration: none; color: var(--text); }
+    .brand svg { width: 28px; height: 28px; }
+    .bar nav { margin-left: auto; display: flex; gap: 20px; font-size: .88rem; }
+    .bar nav a { color: var(--muted); text-decoration: none; }
+    .bar nav a:hover { color: var(--text); }
+    @media (max-width: 860px) { .bar nav { display: none; } }
+    .progress { position: absolute; left: 0; bottom: -1px; height: 2px; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent-2)); }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 11px 18px; border-radius: 10px; font: inherit; font-weight: 650; font-size: .92rem;
+      text-decoration: none; cursor: pointer; border: 1px solid var(--border); background: var(--surface); color: var(--text); transition: transform .15s, box-shadow .2s;
+    }
+    .btn:hover { transform: translateY(-1px); }
+    .btn.primary { border: 0; background: linear-gradient(135deg, var(--accent), #5b5bf7 50%, var(--accent-2)); color: #fff; box-shadow: 0 8px 30px -8px rgba(129,131,255,.6); }
+    .btn.sm { padding: 7px 12px; font-size: .82rem; }
+    .bar .btn { padding: 8px 14px; font-size: .84rem; margin-left: 10px; }
+
+    /* hero */
+    .hero { position: relative; padding: 120px 0 40px; }
+    .hero::before {
+      content: ""; position: absolute; inset: -10% -20% auto; height: 760px; z-index: -1; pointer-events: none;
+      background: radial-gradient(40% 45% at 30% 30%, rgba(129,131,255,.22), transparent 70%), radial-gradient(35% 40% at 75% 35%, rgba(63,208,224,.14), transparent 70%);
+    }
+    .hero-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 36px; align-items: center; }
+    @media (max-width: 980px) { .hero-grid { grid-template-columns: 1fr; } }
+    .badge { display: inline-flex; align-items: center; gap: 8px; padding: 5px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--muted); font-size: .8rem; font-weight: 550; }
+    .badge .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--warn); animation: pulse 2s infinite; }
+    @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(251,191,36,.55); } 70% { box-shadow: 0 0 0 8px rgba(251,191,36,0); } 100% { box-shadow: 0 0 0 0 rgba(251,191,36,0); } }
+    h1 { font-size: clamp(2.3rem, 5.2vw, 3.9rem); line-height: 1.04; letter-spacing: -.04em; margin: 20px 0 18px; font-weight: 780; }
+    .sub { font-size: clamp(1.02rem, 1.6vw, 1.15rem); color: var(--muted); max-width: 33em; }
+    .cta-row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 28px; }
+    .viz-card { position: relative; background: linear-gradient(180deg, var(--surface), var(--bg2)); border: 1px solid var(--border); border-radius: 18px; padding: 14px; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+    .viz-card svg { width: 100%; height: auto; display: block; }
+    .viz-foot { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 6px 2px; font-size: .78rem; color: var(--muted); }
+    .viz-foot label { display: flex; align-items: center; gap: 8px; }
+    .viz-foot input[type=range] { width: 110px; accent-color: var(--accent); }
+    .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 6px; }
+    .stat { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 8px 10px; }
+    .stat b { display: block; font-size: 1.25rem; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+    .stat span { font-size: .7rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .note { font-size: .74rem; color: var(--faint); font-style: italic; }
+
+    /* sections */
+    section.block { padding: 96px 0 24px; }
+    .eyebrow { font-size: .78rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--accent-2); }
+    h2 { font-size: clamp(1.8rem, 3.6vw, 2.6rem); letter-spacing: -.03em; line-height: 1.1; margin: 10px 0 12px; }
+    h3 { font-size: 1.08rem; letter-spacing: -.01em; margin: 0 0 6px; }
+    .lede { color: var(--muted); max-width: 44em; font-size: 1.04rem; }
+    .grid { display: grid; gap: 16px; margin-top: 34px; }
+    .g4 { grid-template-columns: repeat(4, 1fr); } .g3 { grid-template-columns: repeat(3, 1fr); } .g2 { grid-template-columns: repeat(2, 1fr); }
+    @media (max-width: 980px) { .g4, .g3 { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 640px) { .g4, .g3, .g2 { grid-template-columns: 1fr; } }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; position: relative; overflow: hidden; }
+    .card p { color: var(--muted); margin: 0; font-size: .93rem; }
+    .card .ic { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 14px; font-size: 1.15rem; background: rgba(129,131,255,.12); border: 1px solid rgba(129,131,255,.25); }
+    .card.spot::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(300px circle at var(--mx, -100px) var(--my, -100px), rgba(129,131,255,.12), transparent 60%); }
+
+    .reveal { opacity: 0; transform: translateY(24px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* triage explorer */
+    .triage { display: grid; grid-template-columns: 340px 1fr; gap: 18px; margin-top: 34px; }
+    @media (max-width: 900px) { .triage { grid-template-columns: 1fr; } }
+    .qlist { display: flex; flex-direction: column; gap: 10px; }
+    .qbtn { text-align: left; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; cursor: pointer; transition: border-color .2s, background .2s; }
+    .qbtn small { display: block; color: var(--faint); font-size: .72rem; margin-bottom: 3px; text-transform: uppercase; letter-spacing: .05em; }
+    .qbtn:hover { border-color: #3a4160; }
+    .qbtn.on { border-color: var(--accent); background: var(--surface2); box-shadow: 0 0 0 3px rgba(129,131,255,.15); }
+    .pipe { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; min-height: 420px; }
+    .stages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .stage { border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-size: .84rem; color: var(--faint); transition: all .35s; position: relative; }
+    .stage b { display: block; color: inherit; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; margin-bottom: 4px; }
+    .stage.on { color: var(--text); border-color: var(--accent); background: rgba(129,131,255,.08); }
+    .stage.on b { color: var(--accent); }
+    .lanes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; margin-top: 16px; }
+    @media (max-width: 640px) { .lanes { grid-template-columns: 1fr 1fr; } }
+    .lane { border: 1px dashed var(--border); border-radius: 10px; padding: 10px; font-size: .74rem; color: var(--faint); text-align: center; transition: all .35s; }
+    .lane.on { border-style: solid; color: var(--text); transform: translateY(-3px); }
+    .lane.on.c-good { border-color: var(--good); background: rgba(74,222,155,.08); }
+    .lane.on.c-warn { border-color: var(--warn); background: rgba(251,191,36,.08); }
+    .lane.on.c-violet { border-color: var(--violet); background: rgba(192,132,252,.08); }
+    .lane.on.c-muted { border-color: var(--muted); background: rgba(154,161,178,.08); }
+    .result { margin-top: 18px; border-radius: 12px; padding: 16px 18px; background: var(--bg); border: 1px solid var(--border); opacity: 0; transform: translateY(8px); transition: all .45s; }
+    .result.show { opacity: 1; transform: none; }
+    .result .who { font-size: .74rem; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; }
+    .result .body { margin: 6px 0 10px; }
+    .cite { display: inline-flex; gap: 6px; align-items: center; font-size: .76rem; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); color: var(--accent-2); margin: 2px 4px 0 0; }
+    .opts { display: grid; gap: 6px; margin-top: 8px; }
+    .opt { font-size: .85rem; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); }
+    .opt em { color: var(--muted); font-style: normal; font-size: .8rem; }
+    .typing::after { content: "▍"; animation: blink 1s steps(1) infinite; color: var(--accent); }
+    @keyframes blink { 50% { opacity: 0; } }
+
+    /* calculator */
+    .calc { display: grid; grid-template-columns: 1fr 1.1fr; gap: 18px; margin-top: 34px; }
+    @media (max-width: 900px) { .calc { grid-template-columns: 1fr; } }
+    .ctl { margin-bottom: 18px; }
+    .ctl .top { display: flex; justify-content: space-between; font-size: .9rem; font-weight: 600; }
+    .ctl .top output { font-variant-numeric: tabular-nums; color: var(--accent-2); }
+    .ctl .hint { font-size: .78rem; color: var(--faint); margin-top: 2px; }
+    input[type=range] { width: 100%; accent-color: var(--accent); margin-top: 6px; }
+    .big { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 8px; }
+    .big div { background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
+    .big b { font-size: 1.7rem; letter-spacing: -.03em; font-variant-numeric: tabular-nums; display: block; }
+    .big span { font-size: .76rem; color: var(--muted); }
+    .formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .76rem; color: var(--muted); background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; margin-top: 12px; line-height: 1.7; }
+
+    /* contract checker */
+    .checker { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 34px; }
+    @media (max-width: 900px) { .checker { grid-template-columns: 1fr; } }
+    textarea.ac { width: 100%; min-height: 240px; resize: vertical; font: .9rem/1.7 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); background: var(--bg); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+    textarea.ac:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .issues { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+    .issues li { padding: 10px 12px; border-radius: 10px; font-size: .86rem; border: 1px solid var(--border); background: var(--bg); animation: pop .3s ease; }
+    .issues li b { color: var(--warn); font-family: ui-monospace, Menlo, monospace; font-size: .78rem; margin-right: 6px; }
+    .issues li.ok { border-color: rgba(74,222,155,.35); color: var(--good); }
+    @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+    .score-ring { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; }
+
+    /* impact graph */
+    .impact { margin-top: 34px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .impact svg { width: 100%; height: auto; display: block; }
+    .impact-text { min-height: 72px; padding: 6px 10px 4px; color: var(--muted); font-size: .93rem; }
+    .impact-text b { color: var(--text); }
+
+    /* status */
+    .timeline { margin-top: 34px; display: grid; gap: 10px; }
+    .tl { display: grid; grid-template-columns: 54px 1fr auto; gap: 14px; align-items: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .tl .n { font-weight: 800; font-size: .9rem; color: var(--accent); }
+    .tl p { margin: 2px 0 0; font-size: .86rem; color: var(--muted); }
+    .chip { font-size: .72rem; font-weight: 700; letter-spacing: .04em; padding: 4px 10px; border-radius: 999px; white-space: nowrap; text-transform: uppercase; }
+    .chip.done { color: var(--good); background: rgba(74,222,155,.1); border: 1px solid rgba(74,222,155,.3); }
+    .chip.code { color: var(--accent-2); background: rgba(63,208,224,.1); border: 1px solid rgba(63,208,224,.3); }
+    .chip.wait { color: var(--warn); background: rgba(251,191,36,.1); border: 1px solid rgba(251,191,36,.3); }
+    .chip.plan { color: var(--muted); background: rgba(154,161,178,.08); border: 1px solid var(--border); }
+    @media (max-width: 640px) { .tl { grid-template-columns: 1fr; } }
+    .callout { margin-top: 18px; padding: 16px 18px; border-radius: 12px; border: 1px solid rgba(251,191,36,.3); background: rgba(251,191,36,.06); font-size: .93rem; }
+
+    /* fit quiz */
+    .quiz { display: grid; grid-template-columns: 1.3fr 1fr; gap: 18px; margin-top: 34px; }
+    @media (max-width: 900px) { .quiz { grid-template-columns: 1fr; } }
+    .qitem { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; cursor: pointer; transition: border-color .2s, background .2s; margin-bottom: 10px; user-select: none; }
+    .qitem:hover { border-color: #3a4160; }
+    .qitem .box { flex: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--faint); display: grid; place-items: center; transition: all .2s; margin-top: 2px; }
+    .qitem[aria-checked=true] { border-color: rgba(74,222,155,.45); background: rgba(74,222,155,.05); }
+    .qitem[aria-checked=true] .box { background: var(--good); border-color: var(--good); }
+    .qitem[aria-checked=true] .box::after { content: "✓"; color: #062; font-weight: 900; font-size: .8rem; }
+    .qitem small { display: block; color: var(--muted); font-size: .82rem; margin-top: 2px; }
+    .verdict { position: sticky; top: 80px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 22px; text-align: center; }
+    .verdict svg { width: 170px; height: 170px; }
+    .verdict h3 { font-size: 1.3rem; margin-top: 8px; }
+    .verdict p { color: var(--muted); font-size: .92rem; }
+
+    /* security */
+    table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+    th, td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: .74rem; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+    td:last-child { text-align: right; }
+    .tbl { margin-top: 30px; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 8px 16px; overflow-x: auto; }
+
+    /* faq */
+    .faq { margin-top: 30px; max-width: 860px; }
+    details { border-bottom: 1px solid var(--border); padding: 4px 0; }
+    summary { cursor: pointer; list-style: none; padding: 16px 0; font-weight: 650; display: flex; justify-content: space-between; gap: 20px; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: "+"; color: var(--accent); font-size: 1.3rem; line-height: 1; transition: transform .25s; }
+    details[open] summary::after { transform: rotate(45deg); }
+    details p { color: var(--muted); margin: 0 0 16px; }
+
+    .final { text-align: center; padding: 110px 0 90px; position: relative; }
+    .final::before { content: ""; position: absolute; inset: 10% 10%; z-index: -1; background: radial-gradient(50% 50% at 50% 50%, rgba(129,131,255,.18), transparent 70%); }
+    .steps3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; max-width: 900px; margin: 34px auto 30px; text-align: left; }
+    @media (max-width: 760px) { .steps3 { grid-template-columns: 1fr; } }
+    footer { border-top: 1px solid var(--border); padding: 26px 0 40px; color: var(--faint); font-size: .82rem; text-align: center; }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal { opacity: 1; transform: none; transition: none; }
+      .badge .dot, .typing::after { animation: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <div class="wrap">
+      <a class="brand" href="#top">
+        <svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5bf7"/><stop offset="1" stop-color="#19b5c9"/></linearGradient></defs><rect width="64" height="64" rx="14" fill="url(#lg)"/><path d="M18 40h28M24 40V24l8-6 8 6v16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        IntentDock
+      </a>
+      <nav aria-label="Page sections">
+        <a href="#problem">Problem</a><a href="#how">How it works</a><a href="#status">Where we are</a><a href="#fit">Is it for you?</a><a href="#trust">Data</a><a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn primary" href="#talk">Talk to us</a>
+    </div>
+    <div class="progress" id="progress"></div>
+  </header>
+
+  <main id="top">
+    <!-- HERO -->
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <span class="badge"><span class="dot"></span>Early stage · looking for design partners</span>
+          <h1>Your coding agents shouldn't <span class="grad">wait on you</span> for answers you already wrote down.</h1>
+          <p class="sub">
+            IntentDock answers the product questions your AI coding agents ask, using your product docs and your past decisions, with citations.
+            It sends you <strong style="color:var(--text)">only the genuinely new decisions</strong>, and remembers your answer so you're never asked twice.
+          </p>
+          <div class="cta-row">
+            <a class="btn primary" href="#fit">Check if you're a fit →</a>
+            <a class="btn" href="#how">See how it works</a>
+          </div>
+        </div>
+        <div class="viz-card reveal" aria-label="Animated illustration of IntentDock routing agent questions">
+          <div class="stats">
+            <div class="stat"><b id="s-asked">0</b><span>Questions</span></div>
+            <div class="stat"><b id="s-auto" style="color:var(--good)">0</b><span>Answered from docs</span></div>
+            <div class="stat"><b id="s-esc" style="color:var(--warn)">0</b><span>Sent to you</span></div>
+            <div class="stat"><b id="s-rate">–</b><span>Answered w/o you</span></div>
+          </div>
+          <svg id="hero-viz" viewBox="0 0 800 440" role="img" aria-label="Agents on the left send questions to IntentDock in the centre; most are answered from the knowledge base, new decisions go to the PM and are saved for next time."></svg>
+          <div class="viz-foot">
+            <label>Agents <input type="range" id="agents" min="2" max="10" value="6"><output id="agents-o">6</output></label>
+            <button class="btn sm" id="viz-toggle" type="button">Pause</button>
+            <button class="btn sm" id="viz-reset" type="button">Reset</button>
+            <span class="note" style="margin-left:auto">Illustration, not measured data. Watch the share answered without you grow as decisions are saved.</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROBLEM -->
+    <section class="block" id="problem">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">The problem</div>
+          <h2>The bottleneck moved upstream, to <span class="grad">you</span>.</h2>
+          <p class="lede">AI coding agents can now build well-specified work on their own. What stops them is product questions, and today a PM has to answer every one.</p>
+        </div>
+        <div class="grid g4">
+          <div class="card spot reveal"><div class="ic">⏸</div><h3>Agents stall on product questions</h3><p>"What should happen when X?" "Which plan tier gets this?" Each one waits for you while the agent sits idle.</p></div>
+          <div class="card spot reveal"><div class="ic">📚</div><h3>Most answers already exist</h3><p>They're in a PRD, a policy doc or a decision you made last month. The agent just can't find them, or can't trust what it finds.</p></div>
+          <div class="card spot reveal"><div class="ic">🎯</div><h3>Tickets are written for humans</h3><p>They rely on shared context an agent doesn't have. Vague acceptance criteria mean guesses, and guesses mean rework.</p></div>
+          <div class="card spot reveal"><div class="ic">🔀</div><h3>Changes don't propagate</h3><p>A requirement changes, and the doc, the tickets and the work in flight drift apart.</p></div>
+        </div>
+        <p class="lede reveal" style="margin-top:26px">The result: <strong style="color:var(--text)">your attention caps how many agents your team can run.</strong> One PM can realistically keep only a handful moving.</p>
+      </div>
+    </section>
+
+    <!-- CALCULATOR -->
+    <section class="block" id="calc">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">Do the math for your team</div>
+          <h2>How much of your day goes to agent questions?</h2>
+          <p class="lede">Plug in your own numbers. The key unknown is how many questions your docs already answer. <strong style="color:var(--text)">We don't know that number for your team yet. Measuring it on your real docs is the first thing a pilot does.</strong></p>
+        </div>
+        <div class="calc">
+          <div class="card reveal">
+            <div class="ctl"><div class="top"><span>Coding agents running</span><output id="c-a-o"></output></div><input type="range" id="c-a" min="1" max="20" value="5"></div>
+            <div class="ctl"><div class="top"><span>Product questions per agent per day</span><output id="c-q-o"></output></div><input type="range" id="c-q" min="1" max="20" value="4"><div class="hint">Questions that need a product answer, not code help.</div></div>
+            <div class="ctl"><div class="top"><span>Your minutes per question</span><output id="c-m-o"></output></div><input type="range" id="c-m" min="1" max="30" value="6"><div class="hint">Context-switching, finding the doc, writing the answer.</div></div>
+            <div class="ctl"><div class="top"><span>Share answerable from docs &amp; past decisions</span><output id="c-p-o"></output></div><input type="range" id="c-p" min="0" max="95" step="5" value="50"><div class="hint">Your guess. Our own go/no-go bar for the product is 50% with ≥ 90% of those answers correct.</div></div>
+          </div>
+          <div class="card reveal">
+            <svg id="calc-chart" viewBox="0 0 520 210" aria-label="Bar chart comparing PM time per day"></svg>
+            <div class="big">
+              <div><b id="c-today">0</b><span>your time / day answering today</span></div>
+              <div><b id="c-with" style="color:var(--good)">0</b><span>your time / day with IntentDock (new decisions only)</span></div>
+            </div>
+            <div class="formula" id="c-formula"></div>
+            <p class="note" style="margin-top:8px">A simple model you can check: it leaves out the time you'd spend reviewing auto-answers, and assumes questions arrive evenly.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW: TRIAGE -->
+    <section class="block" id="how">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">How it works · 1</div>
+          <h2>Every question gets triaged. <span class="grad">Only new decisions reach you.</span></h2>
+          <p class="lede">Agents ask by tagging <code>@IntentDock</code> in an Asana ticket comment (or over MCP / REST). IntentDock reads your docs and decision log, then sorts each question into one of five outcomes. Pick a question to watch it go through.</p>
+        </div>
+        <div class="triage reveal">
+          <div class="qlist" id="qlist"></div>
+          <div class="pipe">
+            <div class="stages">
+              <div class="stage" data-s="0"><b>1 · Received</b><span>From a ticket comment or MCP, with the ticket's recent activity as context</span></div>
+              <div class="stage" data-s="1"><b>2 · Look up</b><span>Your docs + every decision you've made before</span></div>
+              <div class="stage" data-s="2"><b>3 · Classify</b><span>Source agreement, confidence, and policy rules</span></div>
+            </div>
+            <div class="lanes" id="lanes">
+              <div class="lane c-good" data-l="context">Answer from docs</div>
+              <div class="lane c-good" data-l="decision">Reuse a past decision</div>
+              <div class="lane c-warn" data-l="new">New decision → you</div>
+              <div class="lane c-violet" data-l="change">Requirement change</div>
+              <div class="lane c-muted" data-l="notproduct">Not a product question</div>
+            </div>
+            <div class="result" id="result"></div>
+          </div>
+        </div>
+        <p class="note reveal" style="margin-top:10px">The questions, documents and decisions above are made-up examples to show the flow.</p>
+        <div class="grid g3">
+          <div class="card spot reveal"><div class="ic">🔗</div><h3>Cited, or it doesn't send</h3><p>An answer goes to an agent only when every quote is found word for word in your docs. No supporting source means it escalates to you. It never guesses.</p></div>
+          <div class="card spot reveal"><div class="ic">📥</div><h3>Decide in seconds</h3><p>Each escalation arrives with the question, the context, a draft answer, options with tradeoffs, and how many agents are blocked. Similar questions are grouped, so you answer once.</p></div>
+          <div class="card spot reveal"><div class="ic">🧠</div><h3>Answer once, ever</h3><p>Your decision goes into the decision log and is reused the next time anyone asks. You can grade or override any auto-answer later.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW: CONTRACTS -->
+    <section class="block" id="contracts">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">How it works · 2</div>
+          <h2>Tickets an agent can <span class="grad">actually test against</span>.</h2>
+          <p class="lede">IntentDock imports your open tickets as draft contracts (goal, scope, out of scope, constraints, acceptance criteria and the sources it relies on) and flags criteria an agent can't test before anything is published. Try it: this runs the same rules IntentDock uses.</p>
+        </div>
+        <div class="checker">
+          <div class="reveal">
+            <textarea class="ac" id="ac" spellcheck="false" aria-label="Acceptance criteria, one per line">AC1: Export should be fast and user-friendly
+AC2: When a free-plan user exports more than 1,000 rows, the CSV contains the first 1,000 rows and a banner explains the limit
+AC3: Works well on mobile
+AC4: Archived projects TBD
+AC5: Export page loads quickly</textarea>
+            <p class="note">One criterion per line. Edit freely: it re-checks as you type.</p>
+          </div>
+          <div class="card reveal">
+            <div class="score-ring"><svg id="ac-ring" width="64" height="64" viewBox="0 0 64 64"></svg><div><b id="ac-sum" style="font-size:1.05rem"></b><div class="note" style="font-style:normal">criteria ready for an agent</div></div></div>
+            <ul class="issues" id="issues"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HOW: CHANGES -->
+    <section class="block" id="changes">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">How it works · 3</div>
+          <h2>Change it once. <span class="grad">Everything downstream follows.</span></h2>
+          <p class="lede">When a requirement changes, IntentDock finds every contract, ticket and agent that depends on it. <strong style="color:var(--text)">Click a document or a ticket</strong> to see what would be updated.</p>
+        </div>
+        <div class="impact reveal">
+          <svg id="impact" viewBox="0 0 900 340" aria-label="Dependency graph from documents to contracts to tickets to agents"></svg>
+          <div class="impact-text" id="impact-text">Click a node on the left (a document) or a ticket to see the impact.</div>
+        </div>
+        <p class="note reveal" style="margin-top:10px">Example project. Documents and tickets are illustrative.</p>
+      </div>
+    </section>
+
+    <!-- STATUS -->
+    <section class="block" id="status">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">Where we are, honestly</div>
+          <h2>The software is built. <span class="grad">The evidence isn't, yet.</span></h2>
+          <p class="lede">We'd rather you know exactly what exists before you give us your time.</p>
+        </div>
+        <div class="timeline">
+          <div class="tl reveal"><span class="n">0</span><div><b>Gateway</b><p>Agents connect, fetch contracts, ask questions; every question is stored.</p></div><span class="chip done">Done</span></div>
+          <div class="tl reveal"><span class="n">1</span><div><b>Decision loop</b><p>Triage, cited auto-answers, PM escalation and grading, decision reuse.</p></div><span class="chip code">Code-complete</span></div>
+          <div class="tl reveal"><span class="n">2</span><div><b>Knowledge connector (SharePoint)</b><p>Reads allowlisted sites with your own sign-in. Also works from a local folder of docs.</p></div><span class="chip code">Code-complete</span></div>
+          <div class="tl reveal"><span class="n">3</span><div><b>Work-tracker connector (Asana)</b><p>Imports tickets, checks acceptance criteria, publishes approved contracts, answers <code>@IntentDock</code> comments.</p></div><span class="chip code">Code-complete</span></div>
+          <div class="tl reveal"><span class="n">4</span><div><b>Change handling</b><p>Impact analysis, suggested doc edits, ticket updates, agents notified of new contract versions.</p></div><span class="chip code">Code-complete</span></div>
+          <div class="tl reveal"><span class="n">V</span><div><b>Validation on real data</b><p>What share of real agent questions can be answered correctly from a real team's docs?</p></div><span class="chip wait">Needs a partner</span></div>
+          <div class="tl reveal"><span class="n">5</span><div><b>Pilot</b><p>One team, one PM, three or more agents, about 6 weeks. PM Console and deployment files are ready.</p></div><span class="chip wait">Needs a partner</span></div>
+        </div>
+        <div class="callout reveal">
+          <strong>What we haven't proven:</strong> the connectors have only run against simulated SharePoint and Asana APIs, and we have no customers or results yet.
+          The pilot targets we'll measure against are ≥ 70% of questions answered without the PM, ≥ 95% of auto-answers accepted, and a median wait under 2 minutes. They are targets, not results.
+        </div>
+      </div>
+    </section>
+
+    <!-- FIT -->
+    <section class="block" id="fit">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">Is this for you?</div>
+          <h2>Take 20 seconds before you take a call.</h2>
+          <p class="lede">Tick what's true for your team. This is exactly what we need from a first design partner.</p>
+        </div>
+        <div class="quiz">
+          <div class="reveal" id="quiz" role="group" aria-label="Fit checklist"></div>
+          <div class="verdict reveal">
+            <svg id="fit-ring" viewBox="0 0 170 170"></svg>
+            <h3 id="fit-title">Tick a few boxes</h3>
+            <p id="fit-body">Your result shows up here.</p>
+            <a class="btn primary" href="#talk" id="fit-cta" style="margin-top:6px">Talk to us</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TRUST -->
+    <section class="block" id="trust">
+      <div class="wrap">
+        <div class="reveal">
+          <div class="eyebrow">Your data</div>
+          <h2>Least privilege, <span class="grad">by design</span>.</h2>
+          <p class="lede">Each control is marked <span class="chip done">Built</span>, <span class="chip wait">Pilot</span> (before a pilot starts) or <span class="chip plan">Planned</span>. Nothing here is a certification. A full security overview is available for your IT review.</p>
+        </div>
+        <div class="tbl reveal">
+          <table>
+            <thead><tr><th>Control</th><th>Status</th></tr></thead>
+            <tbody>
+              <tr><td>Reads only the SharePoint sites and Asana projects you allowlist, signed in as you. It never sees more than you can.</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>No writes to SharePoint: doc changes are <em>suggested</em> to you, and you make them. Asana writes only for contracts you approved.</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>Answers reach agents only when every quote is found word for word in your docs; otherwise they go to you</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>Prompt-injection defences: docs, tickets and questions can't forge instructions or PM decisions; tested against an attack corpus</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>Tenant isolation enforced in the database (Postgres row-level security)</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>OAuth tokens encrypted at rest, never exposed to agents or the model; agent API keys hashed, scoped per agent</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>Append-only audit log of every answer, escalation, decision and write</td><td><span class="chip done">Built</span></td></tr>
+              <tr><td>Single-tenant pilot deployment in a region you choose; TLS and encryption at rest</td><td><span class="chip wait">Pilot</span></td></tr>
+              <tr><td>All pilot data deleted at the end (pilot + 30 days), or earlier on request</td><td><span class="chip wait">Pilot</span></td></tr>
+              <tr><td>SSO for the PM Console; SOC 2</td><td><span class="chip plan">Planned</span></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <p class="note reveal" style="margin-top:10px">Language model: Anthropic's Claude API, under commercial terms where API data isn't used to train its models. IntentDock doesn't sell your data or train models on it. Source code isn't collected unless an agent includes a snippet in a question.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="block" id="faq">
+      <div class="wrap">
+        <div class="reveal"><div class="eyebrow">FAQ</div><h2>Questions PMs ask us</h2></div>
+        <div class="faq reveal">
+          <details><summary>Does IntentDock write code or run my agents?</summary><p>No. Your agents (Claude Code, Codex, Cursor, Devin or in-house pipelines) keep doing the building. IntentDock sits upstream of them: it answers their product questions, writes the contracts they build against, and tells them when something changes.</p></details>
+          <details><summary>How is this different from ChatGPT or an AI PRD generator?</summary><p>PRD and ticket generators are one-shot: they write a document and stop. IntentDock stays in the loop while work happens. It answers questions as they come up, escalates what it can't answer, propagates changes and learns from each of your decisions.</p></details>
+          <details><summary>How is it different from enterprise search over SharePoint?</summary><p>Search answers humans. IntentDock answers agents, with citations they can rely on, decides when a question needs you instead, captures your decisions, and keeps docs and tickets in step when requirements change.</p></details>
+          <details><summary>What if it gives a wrong answer?</summary><p>It's built to escalate when unsure: conservative thresholds, mandatory citations checked word for word, policy rules (for example, pricing or legal topics always go to you), and you can grade or override any answer. An override is sent to the affected agents. Measuring the real accuracy on your data is the point of the pilot.</p></details>
+          <details><summary>Which tools does it work with?</summary><p>Today: SharePoint (or a local folder of docs) for knowledge, Asana for tickets, Slack for escalation notifications, and MCP or REST for agents. Jira, Linear, Confluence, Notion and Google Drive are on the backlog, and we'd build the one our first partner uses.</p></details>
+          <details><summary>Is it a product I can buy?</summary><p>Not yet. It's an early-stage product looking for its first design partner: a free pilot of about 6 weeks, with direct input into the roadmap, a weekly metrics report, and your data deleted when it ends.</p></details>
+          <details><summary>How much of my time does a pilot take?</summary><p>About 30 minutes a day from one PM for roughly 6 weeks: answering escalations and grading answers. Plus a short weekly review with us.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL CTA -->
+    <section class="final" id="talk">
+      <div class="wrap">
+        <div class="eyebrow reveal">The conversation</div>
+        <h2 class="reveal">30 minutes. <span class="grad">No sales pitch.</span></h2>
+        <p class="lede reveal" style="margin:0 auto">We want to learn how your agents get stuck today, whether or not IntentDock turns out to be a fit.</p>
+        <div class="steps3">
+          <div class="card reveal"><div class="ic">🗂</div><h3>Bring 3–5 examples</h3><p>Recent times an agent got stuck on, or got wrong, something that was really a product decision.</p></div>
+          <div class="card reveal"><div class="ic">💬</div><h3>We'll ask, you talk</h3><p>Your setup, where decisions live, how agents get answers today, and what that costs you.</p></div>
+          <div class="card reveal"><div class="ic">🧪</div><h3>Optional next step</h3><p>If it fits: share a docs export and 30–50 real agent questions, and we'll measure how many your docs answer.</p></div>
+        </div>
+        <a class="btn primary reveal" id="contact-cta" href="#talk">Talk to us</a>
+        <p class="note reveal" id="contact-note" style="margin-top:12px"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer>© <span id="yr">2026</span> IntentDock · intentdock.io</footer>
+
+  <script>
+  /* ---- Edit this one line to set where "Talk to us" goes (a Calendly link, or "mailto:you@…") ---- */
+  const CONTACT_HREF = "";
+
+  document.addEventListener("DOMContentLoaded", () => {
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    document.getElementById("yr").textContent = new Date().getFullYear();
+
+    /* contact */
+    const cta = document.getElementById("contact-cta");
+    if (CONTACT_HREF) { cta.href = CONTACT_HREF; cta.textContent = "Book a 30-minute call →"; }
+    else { cta.removeAttribute("href"); cta.style.pointerEvents = "none"; cta.style.opacity = ".9"; cta.textContent = "Reply to the person who sent you this page"; }
+
+    /* scroll progress + reveal + card spotlight */
+    const prog = document.getElementById("progress");
+    addEventListener("scroll", () => { const h = document.documentElement; prog.style.width = (100 * h.scrollTop / (h.scrollHeight - h.clientHeight)) + "%"; }, { passive: true });
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }), { threshold: .12 });
+    document.querySelectorAll(".reveal").forEach((el, i) => { el.style.transitionDelay = (i % 4) * 70 + "ms"; io.observe(el); });
+    document.querySelectorAll(".card.spot").forEach((c) => c.addEventListener("pointermove", (e) => { const r = c.getBoundingClientRect(); c.style.setProperty("--mx", e.clientX - r.left + "px"); c.style.setProperty("--my", e.clientY - r.top + "px"); }));
+
+    if (!window.d3) { console.warn("D3 failed to load"); }
+    heroViz(); calculator(); triage(); checker(); impact(); quiz();
+
+    /* =================== HERO SIMULATION =================== */
+    function heroViz() {
+      if (!window.d3) return;
+      const svg = d3.select("#hero-viz");
+      const defs = svg.append("defs");
+      const f = defs.append("filter").attr("id", "glow").attr("x", "-100%").attr("y", "-100%").attr("width", "300%").attr("height", "300%");
+      f.append("feGaussianBlur").attr("stdDeviation", 3.5).attr("result", "b");
+      const m = f.append("feMerge"); m.append("feMergeNode").attr("in", "b"); m.append("feMergeNode").attr("in", "SourceGraphic");
+      const rg = defs.append("radialGradient").attr("id", "dockg");
+      rg.append("stop").attr("offset", "0").attr("stop-color", "#8183ff").attr("stop-opacity", .55);
+      rg.append("stop").attr("offset", "1").attr("stop-color", "#8183ff").attr("stop-opacity", 0);
+
+      const DOCK = { x: 430, y: 220 }, PM = { x: 700, y: 80 }, KB = { x: 700, y: 360 };
+      const gLinks = svg.append("g"), gNodes = svg.append("g"), gFly = svg.append("g");
+      const TOPICS = 40; let known, agents = [], running = !reduce, timer = null, stats;
+      const fmt = (n) => n.toLocaleString();
+
+      // static nodes
+      gNodes.append("circle").attr("cx", DOCK.x).attr("cy", DOCK.y).attr("r", 90).attr("fill", "url(#dockg)");
+      const dockPulse = gNodes.append("circle").attr("cx", DOCK.x).attr("cy", DOCK.y).attr("r", 40).attr("fill", "none").attr("stroke", "#8183ff").attr("stroke-opacity", .5);
+      gNodes.append("rect").attr("x", DOCK.x - 52).attr("y", DOCK.y - 30).attr("width", 104).attr("height", 60).attr("rx", 14).attr("fill", "#161a27").attr("stroke", "#8183ff").attr("stroke-width", 1.5);
+      gNodes.append("text").attr("x", DOCK.x).attr("y", DOCK.y - 3).attr("text-anchor", "middle").attr("fill", "#eef0f6").attr("font-weight", 700).attr("font-size", 15).text("IntentDock");
+      gNodes.append("text").attr("x", DOCK.x).attr("y", DOCK.y + 16).attr("text-anchor", "middle").attr("fill", "#9aa1b2").attr("font-size", 10.5).text("triage");
+      function bigNode(p, label, sub, color, icon) {
+        const g = gNodes.append("g").attr("transform", `translate(${p.x},${p.y})`);
+        g.append("circle").attr("r", 30).attr("fill", "#11141e").attr("stroke", color).attr("stroke-width", 1.5);
+        g.append("text").attr("text-anchor", "middle").attr("dy", 7).attr("font-size", 20).text(icon);
+        g.append("text").attr("text-anchor", "middle").attr("y", 48).attr("fill", "#eef0f6").attr("font-size", 12).attr("font-weight", 650).text(label);
+        g.append("text").attr("text-anchor", "middle").attr("y", 63).attr("fill", "#9aa1b2").attr("font-size", 10.5).attr("class", "sub").text(sub);
+        return g;
+      }
+      const pmNode = bigNode(PM, "You (PM)", "new decisions only", "#fbbf24", "🧑‍💼");
+      const kbNode = bigNode(KB, "Docs + decision log", "", "#3fd0e0", "📚");
+      [PM, KB].forEach((p) => gLinks.append("line").attr("x1", DOCK.x).attr("y1", DOCK.y).attr("x2", p.x).attr("y2", p.y).attr("stroke", "#22273a").attr("stroke-dasharray", "3 5"));
+      const gAgents = gNodes.append("g"), gAgentLinks = gLinks.append("g");
+
+      function layoutAgents(n) {
+        agents.forEach((a) => clearTimeout(a.t));
+        agents = d3.range(n).map((i) => {
+          const ang = (-62 + (124 * (n === 1 ? .5 : i / (n - 1)))) * Math.PI / 180;
+          return { i, x: DOCK.x - 330 * Math.cos(ang) * .95, y: DOCK.y + 190 * Math.sin(ang), t: null };
+        });
+        gAgentLinks.selectAll("line").data(agents).join("line").attr("x1", (d) => d.x).attr("y1", (d) => d.y).attr("x2", DOCK.x).attr("y2", DOCK.y).attr("stroke", "#22273a").attr("stroke-dasharray", "3 5");
+        const g = gAgents.selectAll("g.ag").data(agents).join((e) => { const g = e.append("g").attr("class", "ag"); g.append("rect").attr("x", -34).attr("y", -15).attr("width", 68).attr("height", 30).attr("rx", 8).attr("fill", "#11141e").attr("stroke", "#3a4160"); g.append("text").attr("text-anchor", "middle").attr("dy", 4).attr("font-size", 11).attr("fill", "#9aa1b2"); return g; });
+        g.attr("transform", (d) => `translate(${d.x},${d.y})`).select("text").text((d) => `🤖 agent ${d.i + 1}`);
+        if (running) agents.forEach(schedule);
+      }
+      function reset() {
+        known = new Set(d3.range(TOPICS / 2)); // illustration: docs cover half the topics at the start
+        stats = { asked: 0, auto: 0, esc: 0 };
+        gFly.selectAll("*").interrupt().remove();
+        renderStats();
+      }
+      function renderStats() {
+        d3.select("#s-asked").text(fmt(stats.asked)); d3.select("#s-auto").text(fmt(stats.auto)); d3.select("#s-esc").text(fmt(stats.esc));
+        d3.select("#s-rate").text(stats.asked ? Math.round(100 * stats.auto / (stats.auto + stats.esc || 1)) + "%" : "–");
+        kbNode.select(".sub").text(`${known.size} of ${TOPICS} topics known`);
+      }
+      function flash(node, color) { node.select("circle").transition().duration(150).attr("r", 36).attr("stroke", color).transition().duration(400).attr("r", 30); }
+      function fly(a, b, color, dur, cb, r = 5) {
+        const c = gFly.append("circle").attr("r", r).attr("fill", color).attr("filter", "url(#glow)");
+        const cx = (a.x + b.x) / 2 + (b.y - a.y) * .18, cy = (a.y + b.y) / 2 - (b.x - a.x) * .18;
+        c.transition().duration(dur).ease(d3.easeCubicInOut)
+          .attrTween("transform", () => (t) => { const u = 1 - t; return `translate(${u * u * a.x + 2 * u * t * cx + t * t * b.x},${u * u * a.y + 2 * u * t * cy + t * t * b.y})`; })
+          .on("end", () => { c.remove(); cb && cb(); });
+      }
+      function ask(agent) {
+        if (!running) return;
+        stats.asked++; renderStats();
+        const topic = Math.floor(Math.random() * TOPICS);
+        fly(agent, DOCK, "#8183ff", 1100, () => {
+          dockPulse.interrupt().attr("r", 40).attr("stroke-opacity", .7).transition().duration(700).attr("r", 70).attr("stroke-opacity", 0);
+          fly(DOCK, KB, "#3fd0e0", 500, () => {
+            flash(kbNode, "#3fd0e0");
+            if (known.has(topic)) {
+              fly(KB, agent, "#4ade9b", 1200, () => { stats.auto++; renderStats(); });
+            } else {
+              fly(KB, PM, "#fbbf24", 900, () => {
+                flash(pmNode, "#fbbf24"); stats.esc++; renderStats();
+                setTimeout(() => fly(PM, KB, "#c084fc", 900, () => { known.add(topic); flash(kbNode, "#c084fc"); renderStats(); fly(KB, agent, "#4ade9b", 1200); }, 6), 700);
+              });
+            }
+          }, 4);
+        });
+      }
+      function schedule(a) { a.t = setTimeout(() => { ask(a); schedule(a); }, 1800 + Math.random() * 4200); }
+      function setRunning(v) {
+        running = v; document.getElementById("viz-toggle").textContent = v ? "Pause" : "Play";
+        agents.forEach((a) => clearTimeout(a.t)); if (v) agents.forEach(schedule);
+      }
+      const slider = document.getElementById("agents");
+      slider.addEventListener("input", () => { document.getElementById("agents-o").textContent = slider.value; layoutAgents(+slider.value); });
+      document.getElementById("viz-toggle").addEventListener("click", () => setRunning(!running));
+      document.getElementById("viz-reset").addEventListener("click", () => { reset(); });
+      document.addEventListener("visibilitychange", () => { if (document.hidden) agents.forEach((a) => clearTimeout(a.t)); else if (running) agents.forEach(schedule); });
+      reset(); layoutAgents(+slider.value); setRunning(running);
+    }
+
+    /* =================== CALCULATOR =================== */
+    function calculator() {
+      const ids = ["a", "q", "m", "p"], el = Object.fromEntries(ids.map((k) => [k, document.getElementById("c-" + k)]));
+      const hm = (min) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`; };
+      let chart;
+      if (window.d3) {
+        const svg = d3.select("#calc-chart"), W = 520, H = 210, L = 150;
+        const x = d3.scaleLinear().range([L, W - 60]);
+        const rows = [{ k: "today", label: "Today", color: "#fbbf24" }, { k: "with", label: "With IntentDock", color: "#4ade9b" }];
+        const g = svg.selectAll("g.r").data(rows).join("g").attr("class", "r").attr("transform", (d, i) => `translate(0,${40 + i * 80})`);
+        g.append("text").attr("x", 0).attr("y", 22).attr("fill", "#9aa1b2").attr("font-size", 14).text((d) => d.label);
+        g.append("rect").attr("x", L).attr("y", 4).attr("height", 30).attr("rx", 7).attr("fill", "#161a27").attr("width", W - 60 - L);
+        g.append("rect").attr("class", "v").attr("x", L).attr("y", 4).attr("height", 30).attr("rx", 7).attr("fill", (d) => d.color).attr("width", 0);
+        g.append("text").attr("class", "vt").attr("y", 25).attr("fill", "#eef0f6").attr("font-size", 13).attr("font-weight", 700);
+        svg.append("text").attr("x", L).attr("y", 18).attr("fill", "#5d6478").attr("font-size", 11).text("PM minutes per day spent answering agents");
+        chart = (vals) => {
+          x.domain([0, Math.max(60, vals.today)]);
+          g.select("rect.v").transition().duration(500).ease(d3.easeCubicOut).attr("width", (d) => Math.max(2, x(vals[d.k]) - L));
+          g.select("text.vt").transition().duration(500).attr("x", (d) => Math.max(L + 2, x(vals[d.k])) + 8).text((d) => hm(vals[d.k]));
+        };
+      }
+      function upd() {
+        const a = +el.a.value, q = +el.q.value, m = +el.m.value, p = +el.p.value / 100;
+        document.getElementById("c-a-o").textContent = a; document.getElementById("c-q-o").textContent = q;
+        document.getElementById("c-m-o").textContent = m + " min"; document.getElementById("c-p-o").textContent = Math.round(p * 100) + "%";
+        const today = a * q * m, withId = a * q * (1 - p) * m;
+        document.getElementById("c-today").textContent = hm(today);
+        document.getElementById("c-with").textContent = hm(withId);
+        document.getElementById("c-formula").innerHTML =
+          `today = ${a} agents × ${q} questions × ${m} min = <b style="color:#eef0f6">${hm(today)}</b><br>` +
+          `with IntentDock = ${hm(today)} × (1 − ${Math.round(p * 100)}% answered from docs) = <b style="color:#4ade9b">${hm(withId)}</b>`;
+        chart && chart({ today, with: withId });
+      }
+      ids.forEach((k) => el[k].addEventListener("input", upd)); upd();
+    }
+
+    /* =================== TRIAGE EXPLORER =================== */
+    function triage() {
+      const Q = [
+        { lane: "context", agent: "agent 2 · ticket “CSV export”", q: "Should CSV export include archived projects?",
+          html: `<div class="who">🤖 IntentDock → agent 2 · auto-answered</div><div class="body">No. Exports include active projects only; archived projects are excluded.</div><span class="cite">📄 Export policy · §2 “Scope”</span><span class="cite">confidence: high</span>` },
+        { lane: "decision", agent: "agent 4 · ticket “Bulk export API”", q: "Can free-plan users export more than 1,000 rows?",
+          html: `<div class="who">🤖 IntentDock → agent 4 · reused your decision</div><div class="body">No. Free plans are capped at 1,000 rows per export, with a banner explaining the limit. You decided this when agent 2 asked last week.</div><span class="cite">🧠 Decision D-12 · “Free-plan export limit”</span>` },
+        { lane: "new", agent: "agent 1 · ticket “Public API”", q: "Should the new public API be a paid add-on or included in Pro?",
+          html: `<div class="who">📥 Escalated to you · pricing always escalates · 2 agents blocked</div><div class="body">No doc or past decision covers API pricing. Draft answer and options:</div><div class="opts"><div class="opt"><b>A · Include in Pro</b> <em>simpler upgrade story; no new revenue line</em></div><div class="opt"><b>B · Paid add-on</b> <em>new revenue; needs billing work first</em></div><div class="opt"><b>C · Include, with rate limits per plan</b> <em>draft recommendation; matches the export limits in D-12</em></div></div><p class="note" style="margin-top:8px">Your answer goes back to both agents and into the decision log.</p>` },
+        { lane: "change", agent: "PM, via the console", q: "Sales says enterprise SSO is now needed in v1, not v2.",
+          html: `<div class="who">🔀 Requirement change · impact analysis</div><div class="body">This changes product truth, so the source doc should change first. Affected: <b>Roadmap v1 scope</b> (doc), <b>2 contracts</b>, <b>2 Asana tickets</b>, <b>1 agent</b> building against an old version.</div><span class="cite">✏️ Suggested edit to “Roadmap v1” for you to make</span><span class="cite">📨 Agents notified with the contract diff</span>` },
+        { lane: "notproduct", agent: "agent 3 · ticket “Admin settings”", q: "The test database container won't start. What should I do?",
+          html: `<div class="who">↩️ Returned to agent 3</div><div class="body">This is an engineering issue, not a product question, so it isn't sent to you.</div>` },
+      ];
+      const list = document.getElementById("qlist"), res = document.getElementById("result");
+      const stages = [...document.querySelectorAll(".stage")], lanes = [...document.querySelectorAll(".lane")];
+      let timers = [];
+      Q.forEach((q, i) => {
+        const b = document.createElement("button"); b.className = "qbtn"; b.type = "button";
+        b.innerHTML = `<small>${q.agent}</small>${q.q}`; b.addEventListener("click", () => run(i)); list.appendChild(b);
+      });
+      function run(i) {
+        timers.forEach(clearTimeout); timers = [];
+        [...list.children].forEach((b, j) => b.classList.toggle("on", j === i));
+        stages.forEach((s) => s.classList.remove("on")); lanes.forEach((l) => l.classList.remove("on")); res.classList.remove("show");
+        const step = reduce ? 0 : 520;
+        stages.forEach((s, k) => timers.push(setTimeout(() => s.classList.add("on"), step * k)));
+        timers.push(setTimeout(() => { lanes.find((l) => l.dataset.l === Q[i].lane).classList.add("on"); }, step * 3));
+        timers.push(setTimeout(() => { res.innerHTML = Q[i].html; res.classList.add("show"); }, step * 3 + 250));
+      }
+      // auto-play the first one when it scrolls into view
+      const o = new IntersectionObserver((es) => { if (es[0].isIntersecting) { run(0); o.disconnect(); } }, { threshold: .4 });
+      o.observe(document.querySelector(".pipe"));
+    }
+
+    /* =================== ACCEPTANCE-CRITERIA CHECKER (same rules as IntentDock's check) =================== */
+    function checker() {
+      const VAGUE = /\b(fast|quick(ly)?|easy|easily|user[- ]friendly|intuitive|simple|seamless(ly)?|robust|scalable|efficient(ly)?|appropriate(ly)?|properly|correctly|as needed|reasonable|nice|good|better|improved?|etc\.?|and so on|should work|works? well|if possible|as much as possible)\b/gi;
+      const UNMEASURED = /\b(fast|slow|quick|performance|performant|latency|load time|responsive|scale)\b/i;
+      const PLACEHOLDER = /\b(TBD|TODO|TBC|FIXME)\b|\?\s*$/;
+      const ta = document.getElementById("ac"), ul = document.getElementById("issues");
+      const esc = (s) => s.replace(/[&<>]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+      function check() {
+        const lines = ta.value.split("\n").map((l) => l.trim()).filter(Boolean);
+        const out = []; let bad = new Set();
+        if (!lines.length) out.push({ id: "spec", p: "No acceptance criteria: an agent can't tell when it's done." });
+        lines.forEach((line, i) => {
+          const mm = line.match(/^(AC[- ]?\d+)\s*[:.)-]\s*(.*)$/i); const id = mm ? mm[1].toUpperCase() : "AC" + (i + 1); const text = mm ? mm[2] : line;
+          const add = (p) => { out.push({ id, p }); bad.add(id); };
+          if (text.split(/\s+/).filter(Boolean).length < 4) add("Too short to test: state the situation and the observable result.");
+          if (PLACEHOLDER.test(text)) add("Still a placeholder or an open question.");
+          const v = [...new Set([...text.matchAll(VAGUE)].map((x) => x[0].toLowerCase()))].sort();
+          if (v.length) add(`Vague wording (${v.join(", ")}): replace it with something observable.`);
+          if (UNMEASURED.test(text) && !/\d/.test(text)) add('Performance claim without a number: give a threshold, e.g. "within 2 s".');
+        });
+        ul.innerHTML = out.length ? out.map((o) => `<li><b>${esc(o.id)}</b>${esc(o.p)}</li>`).join("") : `<li class="ok">✓ Every criterion is specific enough for an agent to test.</li>`;
+        const total = lines.length, good = total - bad.size;
+        document.getElementById("ac-sum").textContent = total ? `${good} of ${total}` : "0 of 0";
+        ring(total ? good / total : 0);
+      }
+      let ringFn = () => {};
+      if (window.d3) {
+        const s = d3.select("#ac-ring").append("g").attr("transform", "translate(32,32)");
+        const arc = d3.arc().innerRadius(22).outerRadius(30).startAngle(0).cornerRadius(4);
+        s.append("path").attr("d", arc({ endAngle: 2 * Math.PI })).attr("fill", "#22273a");
+        const fg = s.append("path").datum({ endAngle: 0 }).attr("fill", "#4ade9b");
+        const t = s.append("text").attr("text-anchor", "middle").attr("dy", 5).attr("fill", "#eef0f6").attr("font-size", 13).attr("font-weight", 700);
+        ringFn = (v) => {
+          fg.transition().duration(450).attrTween("d", (d) => { const i = d3.interpolate(d.endAngle, v * 2 * Math.PI); return (tt) => { d.endAngle = i(tt); return arc(d); }; })
+            .attr("fill", v === 1 ? "#4ade9b" : v >= .5 ? "#fbbf24" : "#fb7185");
+          t.text(Math.round(v * 100) + "%");
+        };
+      }
+      function ring(v) { ringFn(v); }
+      ta.addEventListener("input", check); check();
+    }
+
+    /* =================== IMPACT GRAPH =================== */
+    function impact() {
+      if (!window.d3) return;
+      const cols = [
+        { x: 90, title: "Docs & decisions" }, { x: 330, title: "Contracts" }, { x: 570, title: "Asana tickets" }, { x: 800, title: "Agents" },
+      ];
+      const N = [
+        { id: "d1", c: 0, y: 90, label: "Export policy" }, { id: "d2", c: 0, y: 170, label: "Pricing & plans PRD" }, { id: "d3", c: 0, y: 250, label: "Decision D-12" },
+        { id: "c1", c: 1, y: 80, label: "CSV export v3" }, { id: "c2", c: 1, y: 170, label: "Bulk export API v1" }, { id: "c3", c: 1, y: 260, label: "Plan limits banner v2" },
+        { id: "t1", c: 2, y: 80, label: "ASANA · CSV export" }, { id: "t2", c: 2, y: 170, label: "ASANA · Bulk API" }, { id: "t3", c: 2, y: 260, label: "ASANA · Limits banner" },
+        { id: "a1", c: 3, y: 80, label: "🤖 agent 2" }, { id: "a2", c: 3, y: 170, label: "🤖 agent 4" }, { id: "a3", c: 3, y: 260, label: "🤖 agent 5" },
+      ].map((n) => ({ ...n, x: cols[n.c].x }));
+      const E = [["d1", "c1"], ["d1", "c2"], ["d2", "c2"], ["d2", "c3"], ["d3", "c2"], ["d3", "c3"], ["c1", "t1"], ["c2", "t2"], ["c3", "t3"], ["t1", "a1"], ["t2", "a2"], ["t3", "a3"]];
+      const byId = Object.fromEntries(N.map((n) => [n.id, n]));
+      const svg = d3.select("#impact");
+      svg.append("style").text("@keyframes dash{to{stroke-dashoffset:-20}} .flow{animation:dash .6s linear infinite}");
+      svg.selectAll("text.col").data(cols).join("text").attr("class", "col").attr("x", (d) => d.x).attr("y", 26).attr("text-anchor", "middle").attr("fill", "#5d6478").attr("font-size", 11).attr("letter-spacing", ".08em").text((d) => d.title.toUpperCase());
+      const link = svg.append("g").selectAll("path").data(E).join("path").attr("fill", "none").attr("stroke", "#22273a").attr("stroke-width", 2)
+        .attr("d", ([a, b]) => { const s = byId[a], t = byId[b]; const mx = (s.x + t.x) / 2; return `M${s.x + 70},${s.y}C${mx},${s.y} ${mx},${t.y} ${t.x - 70},${t.y}`; });
+      const node = svg.append("g").selectAll("g").data(N).join("g").attr("transform", (d) => `translate(${d.x},${d.y})`).style("cursor", (d) => d.c === 0 || d.c === 2 ? "pointer" : "default");
+      node.append("rect").attr("x", -70).attr("y", -18).attr("width", 140).attr("height", 36).attr("rx", 9).attr("fill", "#0c0e16").attr("stroke", "#3a4160");
+      node.append("text").attr("text-anchor", "middle").attr("dy", 4).attr("font-size", 12).attr("fill", "#eef0f6").text((d) => d.label);
+      const down = (id, acc = new Set()) => { acc.add(id); E.filter((e) => e[0] === id).forEach((e) => down(e[1], acc)); return acc; };
+      const txt = document.getElementById("impact-text");
+      function select(d) {
+        let hit;
+        if (d.c === 0) {
+          hit = down(d.id);
+          const n = (c) => [...hit].filter((id) => byId[id].c === c).length;
+          txt.innerHTML = `<b>“${d.label}” changed: a change to product truth.</b> IntentDock suggests the edit to the doc for you to make, re-derives <b>${n(1)} contract${n(1) > 1 ? "s" : ""}</b> as new versions, updates <b>${n(2)} Asana ticket${n(2) > 1 ? "s" : ""}</b> with a change comment, and notifies <b>${n(3)} agent${n(3) > 1 ? "s" : ""}</b> with the contract diff. Work against the old version is flagged.`;
+        } else if (d.c === 2) {
+          hit = down(d.id);
+          txt.innerHTML = `<b>A change scoped to one deliverable.</b> Only the Asana ticket “${d.label.replace("ASANA · ", "")}” is updated, with a change comment and a link to the decision, and the agent building it is notified. The source docs stay as they are.`;
+        } else return;
+        node.select("rect").transition().duration(250).attr("stroke", (n) => hit.has(n.id) ? (n.id === d.id ? "#fbbf24" : "#8183ff") : "#22273a").attr("fill", (n) => hit.has(n.id) ? "#161a27" : "#0c0e16");
+        node.select("text").transition().duration(250).attr("fill", (n) => hit.has(n.id) ? "#eef0f6" : "#5d6478");
+        link.attr("class", (e) => hit.has(e[0]) && hit.has(e[1]) ? "flow" : null).transition().duration(250)
+          .attr("stroke", (e) => hit.has(e[0]) && hit.has(e[1]) ? "#8183ff" : "#1a1e2c").attr("stroke-dasharray", (e) => hit.has(e[0]) && hit.has(e[1]) ? "6 4" : null);
+      }
+      node.on("click", (e, d) => select(d));
+      const o = new IntersectionObserver((es) => { if (es[0].isIntersecting) { setTimeout(() => select(byId.d3), reduce ? 0 : 400); o.disconnect(); } }, { threshold: .5 });
+      o.observe(document.getElementById("impact"));
+    }
+
+    /* =================== FIT QUIZ =================== */
+    function quiz() {
+      const items = [
+        ["Coding agents already build real features on your codebase, at least weekly", "Claude Code, Codex, Cursor agents, Devin or similar. IntentDock answers questions agents ask; without agents there are no questions."],
+        ["One PM owns the product decisions for that codebase", "And could spend about 30 minutes a day in IntentDock during a 6-week pilot."],
+        ["You have written product docs", "PRDs, specs or decision notes. Partial is fine: about 10 or more documents."],
+        ["Your docs are in SharePoint and your tickets are in Asana", "These are the connectors built today. Other tools mean building that connector first."],
+        ["You can sign in to SharePoint and Asana yourself", "Or IT would approve access within a couple of weeks."],
+        ["You could share 30–50 real questions your agents asked last month", "From logs, PR comments or Slack. That's how we'd measure the answer rate on your data."],
+      ];
+      const box = document.getElementById("quiz"), state = items.map(() => false);
+      items.forEach(([t, s], i) => {
+        const d = document.createElement("div"); d.className = "qitem"; d.setAttribute("role", "checkbox"); d.setAttribute("aria-checked", "false"); d.tabIndex = 0;
+        d.innerHTML = `<span class="box"></span><span><b>${t}</b><small>${s}</small></span>`;
+        const tog = () => { state[i] = !state[i]; d.setAttribute("aria-checked", String(state[i])); upd(); };
+        d.addEventListener("click", tog); d.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); tog(); } });
+        box.appendChild(d);
+      });
+      let ring = () => {};
+      if (window.d3) {
+        const g = d3.select("#fit-ring").append("g").attr("transform", "translate(85,85)");
+        const arc = d3.arc().innerRadius(60).outerRadius(74).cornerRadius(6);
+        const pie = d3.pie().sort(null).value(1).padAngle(.04);
+        const segs = g.selectAll("path").data(pie(items)).join("path").attr("d", arc).attr("fill", "#22273a");
+        const t = g.append("text").attr("text-anchor", "middle").attr("dy", 10).attr("fill", "#eef0f6").attr("font-size", 30).attr("font-weight", 800);
+        ring = (n) => { segs.transition().duration(300).attr("fill", (d, i) => state[i] ? (n >= 5 ? "#4ade9b" : n >= 3 ? "#fbbf24" : "#8183ff") : "#22273a"); t.text(`${n}/${items.length}`); };
+      }
+      function upd() {
+        const n = state.filter(Boolean).length, hasAgents = state[0], tools = state[3];
+        let title, body;
+        if (!n) { title = "Tick a few boxes"; body = "Your result shows up here."; }
+        else if (!hasAgents) { title = "Probably not yet"; body = "IntentDock only helps once agents are doing real work. We'd still love a short chat about your plans, but you wouldn't be a pilot fit today."; }
+        else if (n === items.length) { title = "Strong fit for a pilot"; body = "You're exactly who we're looking for. Let's talk."; }
+        else if (n >= 4) { title = tools ? "Good fit: let's talk" : "Good fit, one gap"; body = tools ? "A couple of gaps, but nothing that stops a conversation." : "Your tools differ from SharePoint + Asana. Tell us which you use: our first partner decides which connector we build next."; }
+        else { title = "Worth a conversation"; body = "Not pilot-ready yet, but your experience of agents getting stuck is exactly what we want to learn about."; }
+        document.getElementById("fit-title").textContent = title; document.getElementById("fit-body").textContent = body; ring(n);
+      }
+      upd();
+    }
+  });
+  </script>
+</body>
+</html>

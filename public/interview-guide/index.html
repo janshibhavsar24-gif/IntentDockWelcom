@@ -1,0 +1,555 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>IntentDock — PM Interview Guide (internal)</title>
+  <meta name="robots" content="noindex, nofollow, noarchive">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%235b5bf7'/%3E%3Cpath d='M18 40h28M24 40V24l8-6 8 6v16' stroke='white' stroke-width='5' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <style>
+    :root {
+      --bg: #f7f8fb; --surface: #ffffff; --text: #12141a; --muted: #5c6270;
+      --border: #e3e6ee; --accent: #5b5bf7; --accent-2: #19b5c9;
+      --good: #12805c; --bad: #c2410c; --soft: #eef0fe;
+      color-scheme: light;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b0d12; --surface: #12151d; --text: #eef0f6; --muted: #9aa1b2;
+        --border: #232838; --accent: #8183ff; --accent-2: #3fd0e0;
+        --good: #4ade9b; --bad: #fb923c; --soft: #1a1d33;
+        color-scheme: dark;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; background: var(--bg); color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1.55; -webkit-font-smoothing: antialiased;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 20px; }
+    header.top {
+      position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 88%, transparent);
+      backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+    }
+    header.top .wrap { display: flex; align-items: center; gap: 10px; padding-block: 12px; font-weight: 650; }
+    .logo { width: 26px; height: 26px; flex: none; }
+    .pill { font-size: .75rem; font-weight: 600; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    nav { margin-left: auto; display: flex; gap: 14px; flex-wrap: wrap; font-size: .85rem; font-weight: 500; }
+    nav a { color: var(--muted); text-decoration: none; }
+    nav a:hover { color: var(--accent); }
+
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; padding-block: 28px 64px; align-items: start; }
+    @media (max-width: 980px) { .layout { grid-template-columns: 1fr; } }
+
+    h1 { font-size: clamp(1.7rem, 4vw, 2.4rem); letter-spacing: -0.03em; line-height: 1.1; margin: 0 0 8px; }
+    h2 { font-size: 1.2rem; letter-spacing: -0.01em; margin: 0 0 4px; }
+    h3 { font-size: .95rem; margin: 18px 0 6px; }
+    p { margin: 6px 0; }
+    .lead { color: var(--muted); max-width: 46em; }
+    .muted { color: var(--muted); }
+    .small { font-size: .85rem; }
+
+    section.card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px 22px; margin-top: 18px;
+    }
+    .phase-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+    .num {
+      width: 26px; height: 26px; border-radius: 8px; flex: none; display: inline-grid; place-items: center;
+      font-size: .8rem; font-weight: 700; color: #fff; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    }
+    .time { margin-left: auto; font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .goal { font-size: .88rem; color: var(--muted); margin: 2px 0 10px; }
+
+    ol.qs { margin: 8px 0 0; padding-left: 0; list-style: none; counter-reset: q; }
+    ol.qs > li { counter-increment: q; position: relative; padding: 8px 0 8px 30px; border-top: 1px dashed var(--border); }
+    ol.qs > li:first-child { border-top: 0; }
+    ol.qs > li::before { content: counter(q); position: absolute; left: 0; top: 9px; font-size: .75rem; font-weight: 700; color: var(--accent); }
+    .q { font-weight: 600; }
+    .why { display: block; font-size: .82rem; color: var(--muted); font-weight: 400; margin-top: 2px; }
+
+    .script { background: var(--soft); border-left: 3px solid var(--accent); padding: 10px 14px; border-radius: 0 8px 8px 0; font-style: italic; }
+    .warn { border-left-color: var(--bad); }
+
+    .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+    .rule { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+    .rule b { display: block; margin-bottom: 2px; }
+    .rule span { font-size: .85rem; color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; font-size: .88rem; margin-top: 8px; }
+    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+    td.bad { color: var(--bad); }
+    td.good { color: var(--good); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { font-size: .82rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); }
+
+    /* Hypotheses + scoring sheet */
+    label { display: block; font-size: .78rem; font-weight: 600; color: var(--muted); margin: 10px 0 4px; }
+    input[type=text], input[type=date], textarea, select {
+      width: 100%; font: inherit; font-size: .9rem; color: var(--text); background: var(--bg);
+      border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
+    }
+    textarea { resize: vertical; min-height: 64px; }
+    input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+    aside.sheet { position: sticky; top: 64px; max-height: calc(100vh - 80px); overflow: auto; margin-top: 18px; }
+    @media (max-width: 980px) { aside.sheet { position: static; max-height: none; } }
+
+    .rating { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; margin-top: 10px; }
+    .rating .lbl { font-size: .85rem; font-weight: 600; }
+    .rating .hint { grid-column: 1 / -1; font-size: .75rem; color: var(--muted); }
+    .scale { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    .scale button {
+      width: 32px; height: 30px; border: 0; background: var(--bg); color: var(--text); font: inherit; font-size: .85rem; cursor: pointer;
+      border-left: 1px solid var(--border);
+    }
+    .scale button:first-child { border-left: 0; }
+    .scale button[aria-pressed=true] { background: var(--accent); color: #fff; font-weight: 700; }
+    .total { margin-top: 14px; padding: 10px 12px; border-radius: 10px; background: var(--soft); display: flex; justify-content: space-between; align-items: center; font-weight: 600; }
+    .total output { font-size: 1.2rem; font-variant-numeric: tabular-nums; }
+    .verdict { font-size: .8rem; font-weight: 600; }
+
+    .checks label { display: flex; gap: 8px; align-items: flex-start; font-size: .85rem; font-weight: 500; color: var(--text); margin: 6px 0; }
+    .checks input { margin-top: 4px; }
+
+    .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+    button.btn {
+      font: inherit; font-size: .85rem; font-weight: 600; padding: 8px 12px; border-radius: 8px; cursor: pointer;
+      border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    }
+    button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    button.btn:hover { filter: brightness(1.05); }
+    .status { font-size: .78rem; color: var(--good); min-height: 1.2em; margin-top: 6px; }
+
+    #log { margin-top: 10px; }
+    #log table td, #log table th { padding: 6px 6px; }
+    #log button { font: inherit; font-size: .75rem; background: none; border: 0; color: var(--muted); cursor: pointer; text-decoration: underline; }
+
+    footer { color: var(--muted); font-size: .8rem; text-align: center; padding: 24px 0 40px; }
+
+    @media print {
+      header.top, aside.sheet, .btns, nav { display: none !important; }
+      .layout { display: block; }
+      section.card { break-inside: avoid; border-color: #ccc; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5b5bf7"/><stop offset="1" stop-color="#19b5c9"/></linearGradient></defs>
+        <rect width="64" height="64" rx="14" fill="url(#g)"/>
+        <path d="M18 40h28M24 40V24l8-6 8 6v16" stroke="#fff" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span>IntentDock</span>
+      <span class="pill">Internal · do not share with interviewees</span>
+      <nav aria-label="Sections">
+        <a href="#rules">Rules</a>
+        <a href="#hypotheses">Hypotheses</a>
+        <a href="#script">Script</a>
+        <a href="#avoid">Avoid</a>
+        <a href="#synthesis">Synthesis</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="wrap layout">
+    <main>
+      <h1>PM discovery interview guide</h1>
+      <p class="lead">
+        A 45-minute interview to find out whether product managers really have the problem we think they have,
+        how much it costs them, and whether they'd commit to fixing it. Spend the first 30 minutes on
+        <strong>their past behaviour</strong>. Only then show the concept. Fill in the scoring sheet on the right during the call.
+      </p>
+
+      <!-- RULES -->
+      <section class="card" id="rules">
+        <h2>Ground rules</h2>
+        <p class="muted small">From <em>The Mom Test</em> (Fitzpatrick), Jobs-to-be-Done, and Teresa Torres's story-based interviewing.</p>
+        <div class="rules">
+          <div class="rule"><b>Talk about the past, not the future</b><span>"Tell me about the last time…" beats "Would you…?" People are bad at predicting what they'll do and good at remembering what they did.</span></div>
+          <div class="rule"><b>No pitching until Phase 5</b><span>Once they hear the idea, every answer is coloured by politeness. Don't say "IntentDock" or describe the product early.</span></div>
+          <div class="rule"><b>Listen 80%, talk 20%</b><span>Silence is a tool. Wait for 3 seconds after they stop. The best detail usually comes next.</span></div>
+          <div class="rule"><b>Chase specifics</b><span>Ask for names of tools, numbers, dates and the actual doc or ticket. "Usually" and "sometimes" mean you should dig deeper.</span></div>
+          <div class="rule"><b>Compliments are not data</b><span>"That's cool!" means nothing. Steer back: "When did this last bite you?"</span></div>
+          <div class="rule"><b>End with a real ask</b><span>Ask for their time, an intro, or money. If they won't give any of these, the problem isn't urgent for them.</span></div>
+        </div>
+      </section>
+
+      <!-- HYPOTHESES -->
+      <section class="card" id="hypotheses">
+        <h2>Our hypotheses <span class="muted small">(fill in before the first interview · saved in this browser)</span></h2>
+        <p class="goal">Write each one so it can be <strong>proven wrong</strong>. Re-read them before every call. Don't change them mid-round; change them in synthesis.</p>
+        <label for="h-who">Who: the PM segment we think has this problem</label>
+        <input type="text" id="h-who" data-hyp placeholder="e.g. PMs at 50–500-person B2B SaaS companies who own a roadmap with 3+ engineering squads">
+        <label for="h-problem">Problem: what goes wrong today, in their words</label>
+        <textarea id="h-problem" data-hyp placeholder="e.g. Customer intent gets lost between discovery calls, Slack and Jira, so PMs rebuild context by hand every planning cycle"></textarea>
+        <label for="h-cost">Cost: how we think it hurts (time, money, risk)</label>
+        <input type="text" id="h-cost" data-hyp placeholder="e.g. 4+ hours a week, plus shipping the wrong thing at least once a quarter">
+        <label for="h-workaround">Current workaround we expect to hear</label>
+        <input type="text" id="h-workaround" data-hyp placeholder="e.g. Notion docs + spreadsheets + memory">
+        <label for="h-risk">Riskiest assumption: if this is wrong, the idea is dead</label>
+        <input type="text" id="h-risk" data-hyp placeholder="e.g. PMs see this as their problem, not research ops' or eng's">
+        <label for="h-kill">Kill criterion: what result after 10 interviews would make us pivot?</label>
+        <input type="text" id="h-kill" data-hyp placeholder="e.g. Fewer than 4 of 10 have built their own workaround">
+      </section>
+
+      <!-- SCRIPT -->
+      <div id="script"></div>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">1</span><h2>Warm-up &amp; framing</h2><span class="time">0:00 – 0:03</span></div>
+        <p class="goal">Lower their guard. Make it clear you're learning, not selling.</p>
+        <p class="script">"Thanks for the time. We're early and trying to understand how PMs actually work, not sell you anything. There are no right answers, and blunt is more helpful than nice. Mind if I take notes / record so I can listen properly?"</p>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">2</span><h2>Context: their world</h2><span class="time">0:03 – 0:08</span></div>
+        <p class="goal">Find out who they are so you can tell later whether they're in the target segment.</p>
+        <ol class="qs">
+          <li><span class="q">Walk me through your role. What do you own, and who do you work with every week?</span><span class="why">Team size, number of eng squads, B2B or B2C, company stage.</span></li>
+          <li><span class="q">What does a typical week look like? Where does your time actually go?</span><span class="why">Listen for the problem area coming up <em>unprompted</em>. That's a strong signal.</span></li>
+          <li><span class="q">What tools are open on your screen most of the day?</span><span class="why">This maps the current stack and tells you what we'd need to integrate with or replace.</span></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">3</span><h2>The last time it happened</h2><span class="time">0:08 – 0:23</span></div>
+        <p class="goal">The core of the interview. Get <strong>one specific, recent story</strong> and walk through it step by step.</p>
+        <ol class="qs">
+          <li><span class="q">Tell me about the last time you had to [problem-area task, e.g. "turn what customers asked for into a roadmap decision"].</span><span class="why">Name the activity, not the pain. Don't say "Wasn't it frustrating when…"</span></li>
+          <li><span class="q">When was that? What triggered it?</span><span class="why">If the answer is "months ago" or vague, the problem isn't frequent.</span></li>
+          <li><span class="q">Walk me through what you did, step by step. Where did you start?</span><span class="why">Ask "and then?" again and again. Note every tool, hand-off and copy-paste.</span></li>
+          <li><span class="q">What was the hardest part? Why?</span><span class="why">Ask "why" up to 3 times to get past the surface answer.</span></li>
+          <li><span class="q">How long did that take? Who else got pulled in?</span><span class="why">This tells you the cost in hours and people.</span></li>
+          <li><span class="q">What happened as a result? Did anything go wrong downstream?</span><span class="why">Look for consequences: wrong feature shipped, a churned customer, a lost week.</span></li>
+          <li><span class="q">Can you show me? (the doc, board, spreadsheet)</span><span class="why">Artefacts beat descriptions. Screenshot with permission.</span></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">4</span><h2>Workarounds, cost &amp; priority</h2><span class="time">0:23 – 0:30</span></div>
+        <p class="goal">Find out if they've <em>already tried</em> to solve it. People who've built a workaround feel real pain.</p>
+        <ol class="qs">
+          <li><span class="q">What have you tried to make this easier? What happened?</span><span class="why">A homemade spreadsheet, script or template is the strongest signal you can get.</span></li>
+          <li><span class="q">Have you looked for or paid for a tool for this? Why did or didn't you keep it?</span><span class="why">Tells you about budget and the competitors they compare against.</span></li>
+          <li><span class="q">Where does this rank among the problems on your plate right now?</span><span class="why">If it isn't top 3, it's a "nice to have." Write the ranking down.</span></li>
+          <li><span class="q">If this was fixed tomorrow, what would change for you?</span><span class="why">This is the value they'd get, in their own words. Write the quote down exactly.</span></li>
+          <li><span class="q">Who else feels this? Who'd have to approve spending money on it?</span><span class="why">Maps who the buyer is versus who the user is.</span></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">5</span><h2>Concept reveal</h2><span class="time">0:30 – 0:40</span></div>
+        <p class="goal">Only now show the concept page or mockup. Watch their face and what they do, not just what they say.</p>
+        <p class="script">"Here's a rough idea we're exploring. It's not built yet. Think aloud as you read, and tell me where it's wrong."</p>
+        <ol class="qs">
+          <li><span class="q">In your own words, what is this and who is it for?</span><span class="why">If they can't play it back, the positioning isn't clear.</span></li>
+          <li><span class="q">Where would this have helped in the story you told me earlier? Where wouldn't it?</span><span class="why">Ties the reaction back to real behaviour, not imagined use.</span></li>
+          <li><span class="q">What would you stop using if you had this?</span><span class="why">If the answer is "nothing," it's an add-on with no budget behind it.</span></li>
+          <li><span class="q">What would stop you from using it? (security, team adoption, setup time…)</span><span class="why">Collect objections. Don't argue back.</span></li>
+          <li><span class="q">What would you expect something like this to cost?</span><span class="why">Let them name the number first, then react to your tier.</span></li>
+        </ol>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><span class="num">6</span><h2>Commitment close</h2><span class="time">0:40 – 0:45</span></div>
+        <p class="goal">Ask for something that costs them. Write down exactly what they agreed to on the scoring sheet.</p>
+        <div class="chips">
+          <span class="chip">⏱ 30-min follow-up to test a prototype</span>
+          <span class="chip">👥 Intro to 2 PM peers</span>
+          <span class="chip">🧪 Join the design-partner pilot</span>
+          <span class="chip">📎 Share real (sanitised) data or artefacts</span>
+          <span class="chip">💳 Letter of intent / pre-order</span>
+        </div>
+        <p class="script" style="margin-top:12px">"This was really useful. We're picking 5 design partners to shape the first version. Would you want to be one? It's about 30 minutes every two weeks."</p>
+        <p class="script warn">If they hesitate: "Totally fine. Who else do you know who deals with this more than you?" Then thank them and stop. Don't push.</p>
+      </section>
+
+      <!-- AVOID -->
+      <section class="card" id="avoid">
+        <h2>Questions to avoid → what to ask instead</h2>
+        <table>
+          <thead><tr><th>Don't ask</th><th>Why it fails</th><th>Ask instead</th></tr></thead>
+          <tbody>
+            <tr><td class="bad">"Would you use a tool that…?"</td><td>Hypothetical, so they'll just be polite</td><td class="good">"How are you handling that today?"</td></tr>
+            <tr><td class="bad">"Do you think this is a problem?"</td><td>Leading, and they'll agree</td><td class="good">"What's the hardest part of [task]?"</td></tr>
+            <tr><td class="bad">"How much would you pay for this?"</td><td>Future money is fake money</td><td class="good">"What do you spend on this today, in time or tools?"</td></tr>
+            <tr><td class="bad">"Do you ever struggle with X?"</td><td>Yes/no answers have no detail</td><td class="good">"Tell me about the last time X happened."</td></tr>
+            <tr><td class="bad">"What features would you want?"</td><td>Users aren't designers, and the list is endless</td><td class="good">"Why do you need that? What would it let you do?"</td></tr>
+            <tr><td class="bad">"Wouldn't it be great if…?"</td><td>You're pitching, not learning</td><td class="good">Silence. Let them fill it.</td></tr>
+          </tbody>
+        </table>
+        <h3>Useful follow-up probes</h3>
+        <div class="chips">
+          <span class="chip">"Why was that?"</span><span class="chip">"What happened next?"</span>
+          <span class="chip">"Can you give me an example?"</span><span class="chip">"How did you feel about that?"</span>
+          <span class="chip">"What did that cost you?"</span><span class="chip">"Is there anything I should have asked?"</span>
+        </div>
+      </section>
+
+      <!-- SYNTHESIS -->
+      <section class="card" id="synthesis">
+        <h2>After the call &amp; synthesis</h2>
+        <h3>Within 15 minutes of each call</h3>
+        <ul>
+          <li>Finish the scoring sheet while it's fresh. Write quotes word for word, not paraphrased.</li>
+          <li>Write <strong>one surprise</strong>: something that contradicted a hypothesis.</li>
+          <li>Click <em>Save interview</em>. It's logged in this browser, and you can export the CSV for the team.</li>
+        </ul>
+        <h3>Every 5 interviews</h3>
+        <ul>
+          <li>Each interviewer exports their CSV, then merge them in one sheet. Sort by total score.</li>
+          <li>Check each hypothesis against the scores: confirmed, rejected, or unclear. Update the hypotheses above for the next round.</li>
+          <li>Look for a <strong>cluster</strong>: do the high scorers share a segment (company size, PM type, tool stack)? That cluster is your beachhead.</li>
+        </ul>
+        <h3>Rough decision rule (10–15 interviews)</h3>
+        <table>
+          <thead><tr><th>Signal</th><th>Strong</th><th>Weak / pivot</th></tr></thead>
+          <tbody>
+            <tr><td>Avg. pain score (of 20)</td><td class="good">≥ 14</td><td class="bad">&lt; 10</td></tr>
+            <tr><td>Have a homemade workaround</td><td class="good">≥ 50%</td><td class="bad">&lt; 25%</td></tr>
+            <tr><td>Problem ranks in their top 3</td><td class="good">≥ 40%</td><td class="bad">&lt; 20%</td></tr>
+            <tr><td>Agreed to a real commitment</td><td class="good">≥ 30%</td><td class="bad">&lt; 10%</td></tr>
+            <tr><td>Raised the problem unprompted (Phase 2)</td><td class="good">≥ 30%</td><td class="bad">rarely</td></tr>
+          </tbody>
+        </table>
+        <p class="muted small">These thresholds are starting points, not laws. Agree on them as a team <em>before</em> you start, so you can't move the goalposts afterwards.</p>
+      </section>
+    </main>
+
+    <!-- SCORING SHEET -->
+    <aside class="sheet">
+      <section class="card" style="margin-top:0">
+        <h2>Scoring sheet</h2>
+        <p class="muted small">Saved in this browser only. Nothing is sent anywhere.</p>
+
+        <div class="row2">
+          <div><label for="f-name">Interviewee</label><input type="text" id="f-name" data-f></div>
+          <div><label for="f-date">Date</label><input type="date" id="f-date" data-f></div>
+        </div>
+        <div class="row2">
+          <div><label for="f-role">Role / title</label><input type="text" id="f-role" data-f></div>
+          <div><label for="f-company">Company · size</label><input type="text" id="f-company" data-f></div>
+        </div>
+        <div class="row2">
+          <div><label for="f-interviewer">Interviewer</label><input type="text" id="f-interviewer" data-f></div>
+          <div>
+            <label for="f-segment">In target segment?</label>
+            <select id="f-segment" data-f><option value="">—</option><option>Yes</option><option>Partly</option><option>No</option></select>
+          </div>
+        </div>
+
+        <h3>Pain score</h3>
+        <div id="ratings"></div>
+        <div class="total"><span>Total <span class="verdict" id="verdict"></span></span><output id="total">0 / 20</output></div>
+
+        <h3>Signals</h3>
+        <div class="checks">
+          <label><input type="checkbox" data-f id="s-unprompted"> Raised the problem unprompted</label>
+          <label><input type="checkbox" data-f id="s-workaround"> Has built their own workaround</label>
+          <label><input type="checkbox" data-f id="s-paid"> Has paid for or trialled a tool for it</label>
+          <label><input type="checkbox" data-f id="s-top3"> Ranks it in their top 3 problems</label>
+          <label><input type="checkbox" data-f id="s-artefact"> Showed a real artefact</label>
+        </div>
+
+        <label for="f-commit">Commitment obtained</label>
+        <select id="f-commit" data-f>
+          <option value="">None</option>
+          <option>Follow-up call</option>
+          <option>Intro to peers</option>
+          <option>Design partner / pilot</option>
+          <option>Shared data / artefacts</option>
+          <option>LOI / pre-order</option>
+        </select>
+
+        <label for="f-story">Their "last time" story (short)</label>
+        <textarea id="f-story" data-f></textarea>
+        <label for="f-workaround">Current workaround &amp; tools</label>
+        <textarea id="f-workaround" data-f></textarea>
+        <label for="f-quotes">Exact quotes</label>
+        <textarea id="f-quotes" data-f placeholder='"I spend every Monday morning…"'></textarea>
+        <label for="f-reaction">Concept reaction &amp; objections</label>
+        <textarea id="f-reaction" data-f></textarea>
+        <label for="f-surprise">One surprise / contradicted hypothesis</label>
+        <textarea id="f-surprise" data-f></textarea>
+
+        <div class="btns">
+          <button class="btn primary" id="save">Save interview</button>
+          <button class="btn" id="copy">Copy as Markdown</button>
+          <button class="btn" id="clear">Clear form</button>
+        </div>
+        <div class="status" id="status" role="status"></div>
+      </section>
+
+      <section class="card">
+        <div class="phase-head"><h2>Interview log</h2><span class="time" id="count"></span></div>
+        <div id="log"></div>
+        <div class="btns">
+          <button class="btn" id="export">Export CSV</button>
+        </div>
+      </section>
+    </aside>
+  </div>
+
+  <footer>IntentDock · internal research tool · not linked from the public site</footer>
+
+  <script>
+  (function () {
+    const $ = (s) => document.querySelector(s);
+    const KEY_H = "id-guide-hypotheses", KEY_F = "id-guide-draft", KEY_LOG = "id-guide-log";
+    const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+    const store = (k, v) => localStorage.setItem(k, JSON.stringify(v));
+
+    /* Hypotheses */
+    const hyp = load(KEY_H, {});
+    document.querySelectorAll("[data-hyp]").forEach((el) => {
+      if (hyp[el.id]) el.value = hyp[el.id];
+      el.addEventListener("input", () => { hyp[el.id] = el.value; store(KEY_H, hyp); });
+    });
+
+    /* Ratings */
+    const RATINGS = [
+      ["pain", "Intensity", "1 = mild annoyance · 5 = 'this ruins my week'"],
+      ["freq", "Frequency", "1 = a few times a year · 5 = daily"],
+      ["search", "Actively solving", "1 = never thought about it · 5 = built or bought something"],
+      ["power", "Budget / authority", "1 = no say · 5 = can buy a tool themselves"],
+    ];
+    const box = $("#ratings");
+    RATINGS.forEach(([id, lbl, hint]) => {
+      const row = document.createElement("div");
+      row.className = "rating";
+      row.innerHTML = `<span class="lbl" id="r-${id}-l">${lbl}</span><span class="scale" role="group" aria-labelledby="r-${id}-l" data-rating="${id}">` +
+        [1,2,3,4,5].map((n) => `<button type="button" data-v="${n}" aria-pressed="false">${n}</button>`).join("") +
+        `</span><span class="hint">${hint}</span>`;
+      box.appendChild(row);
+    });
+
+    let form = load(KEY_F, {});
+    const fields = () => document.querySelectorAll("[data-f]");
+
+    function render() {
+      fields().forEach((el) => {
+        const v = form[el.id];
+        if (el.type === "checkbox") el.checked = !!v; else el.value = v ?? "";
+      });
+      if (!form["f-date"]) $("#f-date").value = new Date().toISOString().slice(0, 10);
+      document.querySelectorAll("[data-rating]").forEach((g) => {
+        const v = form["r-" + g.dataset.rating];
+        g.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(Number(b.dataset.v) === v)));
+      });
+      updateTotal();
+    }
+    function total() { return RATINGS.reduce((s, [id]) => s + (form["r-" + id] || 0), 0); }
+    function updateTotal() {
+      const t = total();
+      $("#total").textContent = `${t} / 20`;
+      const v = $("#verdict");
+      if (!t) { v.textContent = ""; return; }
+      if (t >= 14) { v.textContent = "· strong"; v.style.color = "var(--good)"; }
+      else if (t >= 10) { v.textContent = "· mixed"; v.style.color = "var(--muted)"; }
+      else { v.textContent = "· weak"; v.style.color = "var(--bad)"; }
+    }
+    const saveDraft = () => store(KEY_F, form);
+
+    fields().forEach((el) => {
+      const ev = el.type === "checkbox" || el.tagName === "SELECT" ? "change" : "input";
+      el.addEventListener(ev, () => { form[el.id] = el.type === "checkbox" ? el.checked : el.value; saveDraft(); });
+    });
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("button[data-v]"); if (!b) return;
+      const key = "r-" + b.parentElement.dataset.rating, n = Number(b.dataset.v);
+      form[key] = form[key] === n ? 0 : n;
+      saveDraft(); render();
+    });
+
+    /* Log */
+    const COLS = [
+      ["f-date","Date"],["f-name","Interviewee"],["f-role","Role"],["f-company","Company"],["f-interviewer","Interviewer"],
+      ["f-segment","Target segment"],["r-pain","Intensity"],["r-freq","Frequency"],["r-search","Actively solving"],["r-power","Budget/authority"],
+      ["total","Total /20"],["s-unprompted","Unprompted"],["s-workaround","Workaround"],["s-paid","Paid/trialled"],["s-top3","Top 3"],
+      ["s-artefact","Artefact"],["f-commit","Commitment"],["f-story","Story"],["f-workaround","Workaround notes"],["f-quotes","Quotes"],
+      ["f-reaction","Concept reaction"],["f-surprise","Surprise"],
+    ];
+    const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c]));
+    function snapshot() {
+      fields().forEach((el) => { form[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+      return { ...form, total: total(), savedAt: Date.now() };
+    }
+    function renderLog() {
+      const log = load(KEY_LOG, []);
+      $("#count").textContent = log.length ? `${log.length} saved` : "";
+      if (!log.length) { $("#log").innerHTML = '<p class="muted small">No interviews saved yet.</p>'; return; }
+      const avg = (log.reduce((s, r) => s + (r.total || 0), 0) / log.length).toFixed(1);
+      const pct = (k) => Math.round(100 * log.filter((r) => r[k]).length / log.length) + "%";
+      $("#log").innerHTML =
+        `<p class="small">Avg score <b>${avg}</b> · workaround <b>${pct("s-workaround")}</b> · top 3 <b>${pct("s-top3")}</b> · committed <b>${Math.round(100 * log.filter((r) => r["f-commit"]).length / log.length)}%</b></p>` +
+        `<table><thead><tr><th>Who</th><th>Score</th><th>Commit</th><th></th></tr></thead><tbody>` +
+        log.map((r, i) => `<tr><td>${esc(r["f-name"] || "—")}<br><span class="muted small">${esc(r["f-date"])}</span></td><td>${r.total}</td><td class="small">${esc(r["f-commit"] || "—")}</td><td><button data-load="${i}">open</button> <button data-del="${i}">delete</button></td></tr>`).join("") +
+        `</tbody></table>`;
+    }
+    $("#log").addEventListener("click", (e) => {
+      const log = load(KEY_LOG, []);
+      if (e.target.dataset.load != null) {
+        const r = log[Number(e.target.dataset.load)];
+        form = { ...r }; delete form.total; delete form.savedAt; form._editing = r.savedAt;
+        saveDraft(); render(); flash("Loaded into the form. Saving will update this entry.");
+      } else if (e.target.dataset.del != null && confirm("Delete this interview from the log?")) {
+        log.splice(Number(e.target.dataset.del), 1); store(KEY_LOG, log); renderLog();
+      }
+    });
+
+    function flash(msg) { const s = $("#status"); s.textContent = msg; clearTimeout(flash.t); flash.t = setTimeout(() => (s.textContent = ""), 3000); }
+
+    $("#save").addEventListener("click", () => {
+      const snap = snapshot();
+      if (!snap["f-name"]) { flash("Add the interviewee's name first."); $("#f-name").focus(); return; }
+      const log = load(KEY_LOG, []);
+      const idx = form._editing ? log.findIndex((r) => r.savedAt === form._editing) : -1;
+      delete snap._editing;
+      if (idx >= 0) log[idx] = snap; else log.push(snap);
+      store(KEY_LOG, log);
+      form = {}; saveDraft(); render(); renderLog();
+      flash("Saved. Form cleared for the next interview.");
+    });
+    $("#clear").addEventListener("click", () => {
+      if (!confirm("Clear the current form? (Saved interviews are kept.)")) return;
+      form = {}; saveDraft(); render();
+    });
+    $("#copy").addEventListener("click", async () => {
+      const r = snapshot(), yn = (k) => (r[k] ? "✅" : "—");
+      const md = [
+        `## ${r["f-name"] || "Interview"} — ${r["f-date"] || ""}`,
+        `**Role:** ${r["f-role"] || ""} · **Company:** ${r["f-company"] || ""} · **Interviewer:** ${r["f-interviewer"] || ""} · **Target segment:** ${r["f-segment"] || "—"}`,
+        ``,
+        `**Score:** ${r.total}/20 (intensity ${r["r-pain"]||0}, frequency ${r["r-freq"]||0}, actively solving ${r["r-search"]||0}, budget ${r["r-power"]||0})`,
+        `**Signals:** unprompted ${yn("s-unprompted")} · workaround ${yn("s-workaround")} · paid/trialled ${yn("s-paid")} · top 3 ${yn("s-top3")} · artefact ${yn("s-artefact")}`,
+        `**Commitment:** ${r["f-commit"] || "None"}`,
+        ``, `### Story`, r["f-story"] || "", ``, `### Workaround & tools`, r["f-workaround"] || "",
+        ``, `### Quotes`, r["f-quotes"] || "", ``, `### Concept reaction`, r["f-reaction"] || "", ``, `### Surprise`, r["f-surprise"] || "",
+      ].join("\n");
+      try { await navigator.clipboard.writeText(md); flash("Copied as Markdown."); } catch { flash("Clipboard blocked by the browser."); }
+    });
+    $("#export").addEventListener("click", () => {
+      const log = load(KEY_LOG, []);
+      if (!log.length) { flash("Nothing to export yet."); return; }
+      const cell = (v) => { const s = typeof v === "boolean" ? (v ? "yes" : "no") : String(v ?? ""); return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+      const csv = [COLS.map((c) => c[1]).join(","), ...log.map((r) => COLS.map(([k]) => cell(r[k])).join(","))].join("\n");
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+      a.download = `intentdock-interviews-${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click(); URL.revokeObjectURL(a.href);
+    });
+
+    render(); renderLog();
+  })();
+  </script>
+</body>
+</html>
